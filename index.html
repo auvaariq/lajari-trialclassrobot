@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Robot Space Mission - Computer Explorer Trial</title>
+    <style>
+        /* ======================================================
+           CSS VARIABLES & DESIGN SYSTEM
+           ====================================================== */
+        :root {
+            --bg-space: #0f0c29;
+            --bg-space-light: #302b63;
+            --bg-space-accent: #24243e;
+            --primary: #4cc9f0;
+            --primary-dark: #4361ee;
+            --secondary: #f72585;
+            --success: #06d6a0;
+            --warning: #ffd166;
+            --danger: #ef476f;
+            --text-light: #ffffff;
+            --text-dark: #1d3557;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            
+            /* Block Colors */
+            --block-move: #4cc9f0;
+            --block-repeat: #f72585;
+        }
+
+        /* ======================================================
+           GLOBAL STYLES & RESET
+           ====================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background: linear-gradient(135deg, var(--bg-space) 0%, var(--bg-space-light) 50%, var(--bg-space-accent) 100%);
+            color: var(--text-light);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1, h2, h3 { font-weight: 800; text-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        h1 { font-size: 3rem; margin-bottom: 10px; }
+        h2 { font-size: 2rem; margin-bottom: 15px; }
+        
+        /* Buttons */
+        .btn {
+            background: var(--primary);
+            color: var(--text-light);
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 var(--primary-dark), 0 10px 15px rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 var(--primary-dark), 0 4px 5px rgba(0,0,0,0.3);
+        }
+        .btn:disabled {
+            background: #555; box-shadow: 0 6px 0 #333; cursor: not-allowed;
+        }
+        .btn:disabled:active {
+            transform: translateY(0); box-shadow: 0 6px 0 #333;
+        }
+        .btn-success { background: var(--success); box-shadow: 0 6px 0 #05a077; }
+        .btn-success:active { box-shadow: 0 0 0 #05a077; }
+        .btn-secondary { background: var(--secondary); box-shadow: 0 6px 0 #b5175e; }
+        .btn-secondary:active { box-shadow: 0 0 0 #b5175e; }
+        .btn-danger { background: var(--danger); box-shadow: 0 6px 0 #b83352; }
+        .btn-danger:active { box-shadow: 0 0 0 #b83352; }
+
+        /* Scene Management */
+        .scene {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            position: absolute;
+            top: 0; left: 0;
+            z-index: 10;
+        }
+        .scene.active { display: flex; animation: fadeIn 0.5s ease-out; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(50px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-15px); } 100% { transform: translateY(0px); } }
+        @keyframes pulseGlow { 0% { box-shadow: 0 0 10px var(--warning); } 50% { box-shadow: 0 0 30px var(--warning); } 100% { box-shadow: 0 0 10px var(--warning); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px) rotate(-5deg); } 75% { transform: translateX(10px) rotate(5deg); } }
+
+        /* Background Effects */
+        .starfield {
+            position: absolute; width: 100%; height: 100%; top: 0; left: 0; z-index: 1; pointer-events: none;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 40px 70px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 50px 160px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 90px 40px, #ffffff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 130px 80px, #ffffff, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 200px 200px;
+            animation: moveStars 100s linear infinite;
+            opacity: 0.5;
+        }
+        @keyframes moveStars { from { background-position: 0 0; } to { background-position: -10000px 5000px; } }
+
+        /* ======================================================
+           HOME SCREEN
+           ====================================================== */
+        #scene-home { justify-content: center; align-items: center; z-index: 20; }
+        .home-container {
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px);
+            padding: 40px; border-radius: 30px; text-align: center;
+            border: 2px solid rgba(255,255,255,0.2); box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            animation: slideUp 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 500px; width: 90%;
+        }
+        .home-logo {
+            width: 150px; height: 150px; margin: 0 auto 20px;
+            animation: float 4s ease-in-out infinite;
+        }
+        .input-group { margin: 20px 0; }
+        .input-group input {
+            width: 100%; padding: 15px; font-size: 1.2rem;
+            border-radius: 15px; border: 3px solid var(--primary);
+            background: rgba(255,255,255,0.9); color: var(--text-dark);
+            text-align: center; font-weight: bold; outline: none;
+        }
+        .avatar-selection { display: flex; justify-content: center; gap: 15px; margin: 20px 0; }
+        .avatar-btn {
+            width: 80px; height: 80px; border-radius: 50%;
+            border: 4px solid transparent; cursor: pointer;
+            background: rgba(255,255,255,0.1); transition: 0.3s;
+            padding: 10px; display: flex; justify-content: center; align-items: center;
+        }
+        .avatar-btn.selected { border-color: var(--warning); background: rgba(255,209,102,0.3); transform: scale(1.1); animation: pulseGlow 2s infinite; }
+        .avatar-btn svg { width: 100%; height: 100%; }
+
+        /* ======================================================
+           GLOBAL UI (TOP BAR)
+           ====================================================== */
+        .top-bar {
+            position: absolute; top: 0; left: 0; width: 100%;
+            padding: 15px 30px; display: flex; justify-content: space-between;
+            align-items: center; z-index: 100; pointer-events: none;
+        }
+        .top-bar > * { pointer-events: auto; }
+        .xp-badge {
+            background: rgba(0,0,0,0.5); border: 2px solid var(--warning);
+            padding: 10px 20px; border-radius: 30px; font-size: 1.5rem;
+            font-weight: bold; color: var(--warning); display: flex; align-items: center; gap: 10px;
+        }
+        .xp-badge svg { width: 30px; height: 30px; fill: var(--warning); }
+        .back-btn {
+            background: rgba(255,255,255,0.2); border: 2px solid white; color: white;
+            padding: 10px 20px; border-radius: 30px; font-weight: bold; cursor: pointer;
+        }
+
+        /* ======================================================
+           STAGE SELECTION (MAP)
+           ====================================================== */
+        #scene-map { padding-top: 80px; align-items: center; justify-content: center; }
+        .map-container {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 30px;
+            max-width: 900px; padding: 20px;
+        }
+        .stage-node {
+            width: 100px; height: 100px; border-radius: 50%;
+            background: #2a2a2a; border: 5px solid #555;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 2.5rem; font-weight: bold; color: #555;
+            position: relative; cursor: not-allowed; transition: 0.3s;
+        }
+        .stage-node.unlocked {
+            background: var(--primary-dark); border-color: var(--primary);
+            color: white; cursor: pointer; box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        .stage-node.unlocked:hover { transform: scale(1.1) translateY(-5px); }
+        .stage-node.completed {
+            background: var(--success); border-color: #05a077; color: white;
+        }
+        .stage-node.current { animation: pulseGlow 2s infinite; border-color: var(--warning); }
+        .stage-stars { position: absolute; bottom: -20px; display: flex; gap: 5px; }
+        .star-icon { width: 20px; height: 20px; fill: #555; }
+        .star-icon.earned { fill: var(--warning); }
+
+        /* ======================================================
+           GAMEPLAY SCENE
+           ====================================================== */
+        #scene-game { 
+            flex-direction: column; 
+            padding: 80px 20px 20px 20px; 
+            gap: 15px; 
+            align-items: center;
+        }
+
+        /* Top Instruction Banner (Replaces bottom-left Professor Pixel) */
+        .instruction-banner {
+            width: 100%; max-width: 1000px;
+            background: white; border-radius: 20px;
+            padding: 15px 25px; display: flex; align-items: center; gap: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3); border: 4px solid var(--warning);
+            animation: slideUp 0.5s ease-out;
+        }
+        .instruction-prof { width: 60px; height: 60px; flex-shrink: 0; }
+        .instruction-text {
+            color: var(--text-dark); font-size: 1.4rem; font-weight: bold; flex: 1;
+        }
+        
+        /* Game Wrapper for Board and Panel */
+        .game-layout {
+            display: flex; flex-direction: row; gap: 20px;
+            width: 100%; max-width: 1200px; flex: 1; min-height: 0;
+        }
+        
+        /* Game Board Area */
+        .game-board-container {
+            flex: 2; background: rgba(0,0,0,0.4); border-radius: 20px;
+            border: 4px solid rgba(255,255,255,0.2); position: relative;
+            display: flex; justify-content: center; align-items: center; overflow: hidden;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+        }
+        .grid-layer {
+            position: relative; background-size: 60px 60px;
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.1) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.1) 1px, transparent 1px);
+        }
+        .entity { position: absolute; width: 60px; height: 60px; display: flex; justify-content: center; align-items: center; transition: all 0.4s ease-in-out; }
+        .robot { z-index: 5; }
+        .robot-svg { width: 50px; height: 50px; }
+        .goal { z-index: 2; animation: float 2s infinite; }
+        .asteroid { z-index: 3; }
+        
+        /* Programming Panel */
+        .programming-panel {
+            flex: 1; background: white; border-radius: 20px; color: var(--text-dark);
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); min-width: 350px; max-width: 450px;
+        }
+        .panel-header {
+            background: var(--primary); padding: 15px; color: white;
+            text-align: center; font-weight: bold; font-size: 1.2rem; display: flex; justify-content: space-between; align-items: center;
+        }
+        
+        /* Block Palette */
+        .block-palette {
+            padding: 15px; display: flex; flex-wrap: wrap; gap: 10px;
+            background: #f0f4f8; border-bottom: 2px solid #ddd; min-height: 100px;
+            justify-content: center;
+        }
+        
+        /* Workspace */
+        .workspace {
+            flex: 1; padding: 15px; background: #ffffff; overflow-y: auto;
+            position: relative; border: 4px dashed transparent;
+        }
+        .workspace-placeholder {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: #ccc; font-weight: bold; font-size: 1.5rem; text-align: center; pointer-events: none;
+            width: 100%;
+        }
+
+        /* Blocks (ScratchJr Style) */
+        .code-block {
+            padding: 12px 15px; border-radius: 12px; font-weight: bold; color: white;
+            cursor: grab; display: inline-flex; align-items: center; gap: 10px;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2); user-select: none;
+            text-transform: uppercase; font-size: 1.1rem; margin-bottom: 5px;
+            position: relative; min-width: 120px; justify-content: center;
+        }
+        .code-block:active { cursor: grabbing; }
+        .code-block svg { width: 28px; height: 28px; fill: white; }
+        
+        .block-move { background: var(--block-move); }
+        .block-repeat { background: var(--block-repeat); display: block; min-width: 200px; }
+        
+        /* Repeat Block Inner Dropzone */
+        .repeat-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 1.1rem;}
+        .repeat-count {
+            background: rgba(255,255,255,0.3); border: none; color: white;
+            font-weight: bold; font-size: 1.2rem; width: 40px; text-align: center;
+            border-radius: 8px; cursor: pointer; outline: none; padding: 2px;
+        }
+        .inner-dropzone {
+            background: rgba(255,255,255,0.2); min-height: 60px; border-radius: 8px;
+            padding: 10px; border: 2px dashed rgba(255,255,255,0.5);
+            display: flex; flex-direction: column; gap: 5px;
+        }
+        .inner-dropzone.drag-over, .workspace.drag-over { background: rgba(0, 255, 0, 0.1); border-color: var(--success); }
+        
+        .workspace .code-block { display: flex; width: fit-content; }
+        .workspace .block-repeat { display: block; }
+        .workspace .code-block .delete-btn {
+            position: absolute; right: -10px; top: -10px; background: var(--danger);
+            color: white; width: 24px; height: 24px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            display: none;
+        }
+        .workspace .code-block:hover > .delete-btn { display: flex; }
+
+        /* Panel Controls */
+        .panel-controls {
+            padding: 15px; background: #f0f4f8; border-top: 2px solid #ddd;
+            display: flex; justify-content: space-between; gap: 10px;
+        }
+        .panel-controls .btn { padding: 15px 20px; font-size: 1.5rem; flex: 1; }
+
+        /* ======================================================
+           POPUPS & OVERLAYS
+           ====================================================== */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 1000; display: none;
+            justify-content: center; align-items: center; backdrop-filter: blur(5px);
+        }
+        .popup {
+            background: white; color: var(--text-dark); padding: 40px;
+            border-radius: 30px; text-align: center; max-width: 500px; width: 90%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); border: 5px solid var(--primary);
+            animation: bounceIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        .popup h2 { color: var(--primary-dark); font-size: 2.5rem; margin-bottom: 20px; }
+        .rewards-container { display: flex; justify-content: center; gap: 30px; margin: 30px 0; }
+        .reward-item { text-align: center; }
+        .reward-value { font-size: 2.5rem; font-weight: bold; color: var(--warning); margin-top: 10px; }
+        .badge-img { width: 80px; height: 80px; animation: pulseGlow 2s infinite; border-radius: 50%; }
+
+        /* Toast / Achievement */
+        #toast {
+            position: fixed; top: -100px; left: 50%; transform: translateX(-50%);
+            background: var(--success); color: white; padding: 15px 30px;
+            border-radius: 50px; font-weight: bold; font-size: 1.2rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3); z-index: 2000;
+            display: flex; align-items: center; gap: 15px; transition: top 0.5s ease;
+        }
+        #toast.show { top: 20px; }
+        
+        /* Floating XP */
+        .floating-xp {
+            position: fixed; color: var(--warning); font-size: 2rem; font-weight: bold;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5); z-index: 2500; pointer-events: none;
+            animation: floatUpFade 1.5s ease-out forwards;
+        }
+        @keyframes floatUpFade {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
+        }
+
+        /* ======================================================
+           CERTIFICATE SCENE
+           ====================================================== */
+        #scene-cert { background: white; color: var(--text-dark); justify-content: center; align-items: center; }
+        .cert-container {
+            border: 15px solid var(--primary); padding: 40px; width: 90%; max-width: 800px;
+            text-align: center; position: relative; background: #fafafa;
+            background-image: repeating-linear-gradient(45deg, #f0f0f0 25%, transparent 25%, transparent 75%, #f0f0f0 75%, #f0f0f0), repeating-linear-gradient(45deg, #f0f0f0 25%, #fafafa 25%, #fafafa 75%, #f0f0f0 75%, #f0f0f0);
+            background-position: 0 0, 10px 10px; background-size: 20px 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .cert-header { color: var(--primary-dark); font-size: 3rem; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 5px;}
+        .cert-sub { font-size: 1.5rem; color: #555; margin-bottom: 30px; }
+        .cert-name { font-size: 4rem; color: var(--secondary); font-family: 'Comic Sans MS', cursive, sans-serif; border-bottom: 3px solid var(--text-dark); padding-bottom: 10px; margin-bottom: 30px;}
+        .cert-stats { display: flex; justify-content: center; gap: 50px; margin-bottom: 40px; }
+        .cert-stat-box { background: white; padding: 20px; border-radius: 15px; border: 3px solid var(--primary); min-width: 150px; }
+        .cert-badges { display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; margin-bottom: 30px;}
+        .cert-footer { display: flex; justify-content: space-between; margin-top: 50px; font-weight: bold; font-size: 1.2rem;}
+        .signature { border-top: 2px solid var(--text-dark); padding-top: 10px; width: 250px; }
+        .cert-controls { position: absolute; bottom: -80px; left: 0; width: 100%; display: flex; justify-content: center; gap: 20px; }
+        
+        /* Confetti Canvas */
+        #confetti-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 900; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #scene-cert, #scene-cert * { visibility: visible; }
+            #scene-cert { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; margin:0;}
+            .cert-controls { display: none; }
+            .cert-container { border: 10px solid var(--primary); box-shadow: none; width: 100%; height: 100%; margin: 0;}
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .game-layout { flex-direction: column; overflow-y: auto;}
+            .programming-panel { flex: none; height: 50vh; max-width: 100%;}
+            .game-board-container { flex: none; height: 40vh; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background -->
+    <div class="starfield"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Global Top Bar -->
+    <div class="top-bar" id="global-top-bar" style="display: none;">
+        <button class="back-btn" onclick="UI.showScene('map')">⬅ MAP</button>
+        <div class="xp-badge">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            <span id="ui-xp-total">0</span> XP
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="white"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <span id="toast-msg">Badge Unlocked!</span>
+    </div>
+
+    <!-- ======================================================
+         SCENE: HOME
+         ====================================================== -->
+    <div id="scene-home" class="scene active">
+        <div class="home-container">
+           
+            <div style="display:flex; align-items:center; justify-content:center; gap:8px;">
+                 <span>Powered by</span>
+                    <img src="white.png" width="150" alt="Logo"></div>
+            <h1>Robot Space Mission</h1>
+            <h3 style="color: var(--primary); margin-bottom: 20px;">Computer Explorer Trial Class</h3>
+            
+            <div class="input-group">
+                <input type="text" id="player-name" placeholder="Enter Your Name" maxlength="15">
+            </div>
+            
+            <h3>Choose Your Avatar</h3>
+            <div class="avatar-selection">
+                <div class="avatar-btn selected" data-avatar="robot1" onclick="selectAvatar('robot1')">
+                    <svg viewBox="0 0 100 100"><rect x="20" y="20" width="60" height="60" rx="10" fill="#06d6a0"/><circle cx="35" cy="45" r="8" fill="#fff"/><circle cx="65" cy="45" r="8" fill="#fff"/><rect x="40" y="65" width="20" height="5" fill="#fff"/></svg>
+                </div>
+                <div class="avatar-btn" data-avatar="robot2" onclick="selectAvatar('robot2')">
+                    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#f72585"/><rect x="30" y="35" width="40" height="15" fill="#fff"/><circle cx="40" cy="42" r="4" fill="#000"/><circle cx="60" cy="42" r="4" fill="#000"/></svg>
+                </div>
+                <div class="avatar-btn" data-avatar="robot3" onclick="selectAvatar('robot3')">
+                    <svg viewBox="0 0 100 100"><polygon points="50,10 90,80 10,80" fill="#ffd166"/><circle cx="50" cy="55" r="15" fill="#fff"/><circle cx="50" cy="55" r="5" fill="#000"/></svg>
+                </div>
+            </div>
+
+            <button class="btn" style="width: 100%; margin-top: 10px;" onclick="startGame()">Start Mission 🚀</button>
+        </div>
+    </div>
+
+    <!-- ======================================================
+         SCENE: MAP (STAGE SELECTION)
+         ====================================================== -->
+    <div id="scene-map" class="scene">
+        <h2>Mission Control Map</h2>
+        <div class="map-container" id="map-container">
+            <!-- Generated via JS -->
+        </div>
+    </div>
+
+    <!-- ======================================================
+         SCENE: GAMEPLAY
+         ====================================================== -->
+    <div id="scene-game" class="scene">
+        
+        <!-- Clear Instruction Banner for Kids -->
+        <div class="instruction-banner">
+            <svg class="instruction-prof" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="50" cy="50" r="45" fill="#f8f9fa"/>
+                <rect x="20" y="35" width="60" height="25" rx="10" fill="#4361ee"/>
+                <circle cx="35" cy="47" r="8" fill="#4cc9f0"/>
+                <circle cx="65" cy="47" r="8" fill="#4cc9f0"/>
+                <path d="M 15 50 Q 50 0 85 50" fill="#f72585"/>
+                <path d="M 40 70 Q 50 80 60 70" stroke="#1d3557" stroke-width="4" fill="none" stroke-linecap="round"/>
+            </svg>
+            <div class="instruction-text" id="instruction-text">Drag blocks into the white box to move the robot!</div>
+        </div>
+
+        <div class="game-layout">
+            <!-- Game Board -->
+            <div class="game-board-container" id="game-board-wrapper">
+                <div class="grid-layer" id="grid-layer">
+                    <!-- Entities injected by JS -->
+                </div>
+            </div>
+
+            <!-- Programming Panel -->
+            <div class="programming-panel">
+                <div class="panel-header">
+                    <span id="mission-title">Mission 1</span>
+                    <span>Commands</span>
+                </div>
+                
+                <div class="block-palette" id="block-palette">
+                    <!-- Blocks generated by JS -->
+                </div>
+                
+                <div class="workspace" id="workspace">
+                    <div class="workspace-placeholder" id="ws-placeholder">
+                        <div style="margin-bottom: 10px;">📥</div>
+                        DRAG BLOCKS HERE
+                    </div>
+                </div>
+                
+                <div class="panel-controls">
+                    <button class="btn btn-danger" onclick="Game.clearWorkspace()">CLEAR</button>
+                    <button class="btn btn-success" id="btn-run" onclick="Game.runProgram()" style="font-size: 1.8rem; padding: 15px 30px;">RUN ▶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mission Complete Overlay -->
+    <div class="overlay" id="overlay-complete">
+        <div class="popup">
+            <h2>Mission Complete!</h2>
+            <div class="rewards-container">
+                <div class="reward-item">
+                    <svg class="star-icon earned" style="width: 60px; height: 60px;" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                    <div class="reward-value" id="popup-stars">3</div>
+                    <div style="font-weight:bold; color: #555;">Stars</div>
+                </div>
+                <div class="reward-item">
+                    <svg style="width: 60px; height: 60px; fill:var(--primary);" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    <div class="reward-value" id="popup-xp">+100</div>
+                    <div style="font-weight:bold; color: #555;">XP Earned</div>
+                </div>
+            </div>
+            <div id="popup-badge-container" style="display:none; margin-bottom: 20px;">
+                <h3 style="color:var(--secondary); margin-bottom: 10px;">New Badge Unlocked!</h3>
+                <div id="popup-badge-icon" class="badge-img" style="margin: 0 auto; background: var(--warning); display:flex; justify-content:center; align-items:center;">
+                    <svg width="50" height="50" viewBox="0 0 24 24" fill="white"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+                </div>
+                <div id="popup-badge-name" style="font-weight:bold; font-size:1.2rem; margin-top:10px;">Badge Name</div>
+            </div>
+            <button class="btn btn-success" style="width:100%" onclick="Game.nextMission()">NEXT STAGE ➡</button>
+        </div>
+    </div>
+
+    <!-- Failure Overlay -->
+    <div class="overlay" id="overlay-fail">
+        <div class="popup" style="border-color: var(--danger);">
+            <h2 style="color: var(--danger);">Oh No!</h2>
+            <p style="font-size: 1.2rem; margin-bottom: 20px;" id="fail-msg">The robot crashed into an asteroid!</p>
+            <button class="btn btn-danger" style="width:100%" onclick="Game.resetRobot()">TRY AGAIN ↺</button>
+        </div>
+    </div>
+
+    <!-- ======================================================
+         SCENE: CERTIFICATE
+         ====================================================== -->
+    <div id="scene-cert" class="scene">
+        <div class="cert-container">
+            <div class="cert-header">CERTIFICATE</div>
+            <div class="cert-sub">Computer Explorer Trial Class</div>
+            <div style="font-size: 1.2rem; margin-bottom: 10px;">PROUDLY PRESENTED TO</div>
+            <div class="cert-name" id="cert-display-name">Player Name</div>
+            <div style="font-size: 1.2rem; margin-bottom: 20px;">For successfully programming the space exploration robot and restoring communications!</div>
+            
+            <div class="cert-stats">
+                <div class="cert-stat-box">
+                    <div style="font-size: 1rem; color: #777;">Total XP</div>
+                    <div style="font-size: 2.5rem; font-weight: bold; color: var(--warning);" id="cert-xp">800</div>
+                </div>
+            </div>
+            
+            <div style="font-weight: bold; margin-bottom: 10px;">Badges Earned</div>
+            <div class="cert-badges" id="cert-badges-list">
+                <!-- Badges injected -->
+            </div>
+            
+            <div class="cert-footer">
+                <div>
+                    <div class="signature">Professor Pixel</div>
+                    <div style="font-weight:normal; font-size:1rem; margin-top:5px;">Lead Scientist</div>
+                </div>
+                <div>
+                    <div class="signature" id="cert-date">Date</div>
+                    <div style="font-weight:normal; font-size:1rem; margin-top:5px;">Completion Date</div>
+                </div>
+            </div>
+
+            <div class="cert-controls">
+                <button class="btn" onclick="window.print()">Print Certificate 🖨</button>
+                <button class="btn btn-secondary" onclick="resetSaveData()">Restart Game ↺</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================
+         JAVASCRIPT ENGINE
+         ====================================================== -->
+    <script>
+        // --- SVG ASSETS ---
+        const SVGS = {
+            move_right: `<svg viewBox="0 0 24 24"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(90 12 12)"/></svg>`,
+            move_left: `<svg viewBox="0 0 24 24"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(-90 12 12)"/></svg>`,
+            move_up: `<svg viewBox="0 0 24 24"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>`,
+            move_down: `<svg viewBox="0 0 24 24"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(180 12 12)"/></svg>`,
+            repeat: `<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>`,
+            robot: `<svg viewBox="0 0 100 100"><rect x="25" y="20" width="50" height="60" rx="15" fill="#4cc9f0"/><circle cx="50" cy="40" r="15" fill="#0f0c29"/><circle cx="50" cy="40" r="5" fill="#ef476f"/><rect x="35" y="65" width="30" height="5" rx="2" fill="#0f0c29"/><circle cx="15" cy="50" r="8" fill="#f72585"/><circle cx="85" cy="50" r="8" fill="#f72585"/><path d="M 50 20 L 50 5" stroke="#ffd166" stroke-width="4"/><circle cx="50" cy="5" r="5" fill="#ffd166"/></svg>`,
+            goal: `<svg viewBox="0 0 100 100"><rect x="45" y="10" width="10" height="80" fill="#aaa"/><path d="M 55 10 L 95 30 L 55 50 Z" fill="#ef476f"/><circle cx="50" cy="90" r="10" fill="#555"/></svg>`,
+            asteroid: `<svg viewBox="0 0 100 100"><path d="M 20 30 Q 10 50 25 75 Q 50 90 75 75 Q 90 50 80 25 Q 50 10 20 30 Z" fill="#6c757d"/><circle cx="35" cy="40" r="8" fill="#495057"/><circle cx="65" cy="60" r="10" fill="#495057"/><circle cx="70" cy="30" r="6" fill="#495057"/></svg>`,
+            star: `<svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`,
+            badge: `<svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>`
+        };
+
+        const BLOCKS_DEF = {
+            move_right: { type: 'move_right', label: 'RIGHT', class: 'block-move', icon: SVGS.move_right },
+            move_left: { type: 'move_left', label: 'LEFT', class: 'block-move', icon: SVGS.move_left },
+            move_up: { type: 'move_up', label: 'UP', class: 'block-move', icon: SVGS.move_up },
+            move_down: { type: 'move_down', label: 'DOWN', class: 'block-move', icon: SVGS.move_down },
+            repeat: { type: 'repeat', label: 'REPEAT', class: 'block-repeat', icon: SVGS.repeat }
+        };
+
+        // --- LEVEL DATA (Simplified for Kids, No Rotation) ---
+        const LEVELS = [
+            {
+                id: 1, title: "Mission 1: First Steps",
+                grid: { w: 6, h: 3 }, start: { x: 0, y: 1 }, goal: { x: 5, y: 1 },
+                obstacles: [], availableBlocks: ['move_right'],
+                msg: "Drag the 'RIGHT' block into the white box and click RUN!"
+            },
+            {
+                id: 2, title: "Mission 2: Up and Down",
+                grid: { w: 5, h: 4 }, start: { x: 0, y: 3 }, goal: { x: 4, y: 0 },
+                obstacles: [], availableBlocks: ['move_right', 'move_up', 'move_down'],
+                msg: "Drag blocks to build a clear path to the flag!"
+            },
+            {
+                id: 3, title: "Mission 3: Navigation",
+                grid: { w: 5, h: 5 }, start: { x: 4, y: 4 }, goal: { x: 0, y: 0 },
+                obstacles: [], availableBlocks: ['move_right', 'move_left', 'move_up', 'move_down'],
+                msg: "You have all movement blocks. Put them in the right order!"
+            },
+            {
+                id: 4, title: "Mission 4: Asteroid Field",
+                grid: { w: 6, h: 4 }, start: { x: 0, y: 1 }, goal: { x: 5, y: 1 },
+                obstacles: [{x:2, y:0}, {x:2, y:1}, {x:2, y:2}], 
+                availableBlocks: ['move_right', 'move_up', 'move_down'],
+                msg: "Watch out for asteroids! Go around them so the robot doesn't crash."
+            },
+            {
+                id: 5, title: "Mission 5: Loop Master",
+                grid: { w: 7, h: 3 }, start: { x: 0, y: 1 }, goal: { x: 6, y: 1 },
+                obstacles: [], availableBlocks: ['move_right', 'repeat'],
+                msg: "Long path? Drag the REPEAT block, then put the RIGHT block inside it!"
+            },
+            {
+                id: 6, title: "Mission 6: The Long Path",
+                grid: { w: 5, h: 5 }, start: { x: 0, y: 0 }, goal: { x: 4, y: 4 },
+                obstacles: [{x:1, y:0}, {x:1, y:1}, {x:3, y:3}, {x:3, y:4}],
+                availableBlocks: ['move_right', 'move_left', 'move_up', 'move_down', 'repeat'],
+                msg: "Use your blocks to move down and right to reach the goal!"
+            },
+            {
+                id: 7, title: "Mission 7: Asteroid Maze",
+                grid: { w: 6, h: 5 }, start: { x: 0, y: 4 }, goal: { x: 5, y: 0 },
+                obstacles: [{x:1,y:4}, {x:1,y:3}, {x:3,y:0}, {x:3,y:1}, {x:3,y:2}],
+                availableBlocks: ['move_right', 'move_left', 'move_up', 'move_down', 'repeat'],
+                msg: "Plan your moves carefully to get through this tricky asteroid maze."
+            },
+            {
+                id: 8, title: "Mission 8: Final Destination",
+                grid: { w: 8, h: 6 }, start: { x: 0, y: 5 }, goal: { x: 7, y: 0 },
+                obstacles: [{x:2,y:5},{x:2,y:4},{x:2,y:3},{x:4,y:0},{x:4,y:1},{x:4,y:2},{x:5,y:4},{x:6,y:4}],
+                availableBlocks: ['move_right', 'move_left', 'move_up', 'move_down', 'repeat'],
+                msg: "The final mission! Navigate the entire field safely to win!"
+            }
+        ];
+
+        const BADGES = {
+            1: { id: 'rookie', name: 'Robot Rookie' },
+            3: { id: 'path', name: 'Path Builder' },
+            5: { id: 'loop', name: 'Loop Master' },
+            8: { id: 'pro', name: 'Space Programmer' }
+        };
+
+        // --- STATE MANAGEMENT ---
+        let State = {
+            name: '',
+            avatar: 'robot1',
+            xp: 0,
+            unlocked: 1,
+            badges: [],
+            currentMission: null
+        };
+
+        function saveState() {
+            localStorage.setItem('robotMissionSave', JSON.stringify(State));
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('robotMissionSave');
+            if (saved) {
+                State = { ...State, ...JSON.parse(saved) };
+            }
+        }
+
+        function resetSaveData() {
+            localStorage.removeItem('robotMissionSave');
+            window.location.reload();
+        }
+
+        const AudioSys = { play: (sound) => {} }; // Placeholder
+
+        // --- UI CONTROLLER ---
+        const UI = {
+            showScene: (sceneId) => {
+                document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+                document.getElementById(`scene-${sceneId}`).classList.add('active');
+                
+                const topBar = document.getElementById('global-top-bar');
+                if (sceneId === 'map' || sceneId === 'game') {
+                    topBar.style.display = 'flex';
+                    UI.updateXP();
+                } else {
+                    topBar.style.display = 'none';
+                }
+
+                if (sceneId === 'map') buildMap();
+                if (sceneId === 'cert') buildCert();
+            },
+            updateXP: () => {
+                document.getElementById('ui-xp-total').innerText = State.xp;
+            },
+            addXP: (amount) => {
+                State.xp += amount;
+                saveState();
+                UI.updateXP();
+                const floater = document.createElement('div');
+                floater.className = 'floating-xp';
+                floater.innerText = `+${amount} XP`;
+                floater.style.left = '50%';
+                floater.style.top = '50%';
+                document.body.appendChild(floater);
+                setTimeout(() => floater.remove(), 1500);
+            },
+            setInstruction: (msg) => {
+                const textEl = document.getElementById('instruction-text');
+                if(textEl) textEl.innerText = msg;
+            },
+            showToast: (msg) => {
+                const toast = document.getElementById('toast');
+                document.getElementById('toast-msg').innerText = msg;
+                toast.classList.add('show');
+                AudioSys.play('achievement');
+                setTimeout(() => toast.classList.remove('show'), 3000);
+            }
+        };
+
+        // --- HOME LOGIC ---
+        function selectAvatar(id) {
+            document.querySelectorAll('.avatar-btn').forEach(btn => btn.classList.remove('selected'));
+            document.querySelector(`[data-avatar="${id}"]`).classList.add('selected');
+            State.avatar = id;
+        }
+
+        function startGame() {
+            const nameInput = document.getElementById('player-name').value.trim();
+            if (!nameInput) {
+                alert("Please enter your name!");
+                return;
+            }
+            State.name = nameInput;
+            saveState();
+            AudioSys.play('click');
+            UI.showScene('map');
+        }
+
+        // --- MAP LOGIC ---
+        function buildMap() {
+            const container = document.getElementById('map-container');
+            container.innerHTML = '';
+            
+            LEVELS.forEach(level => {
+                const node = document.createElement('div');
+                node.className = 'stage-node';
+                node.innerText = level.id;
+                
+                if (level.id < State.unlocked) {
+                    node.classList.add('completed');
+                    node.innerHTML += `<div class="stage-stars">
+                        ${SVGS.star.replace('<svg', '<svg class="star-icon earned"')}
+                        ${SVGS.star.replace('<svg', '<svg class="star-icon earned"')}
+                        ${SVGS.star.replace('<svg', '<svg class="star-icon earned"')}
+                    </div>`;
+                    node.onclick = () => Game.loadMission(level.id);
+                } else if (level.id === State.unlocked) {
+                    node.classList.add('unlocked', 'current');
+                    node.onclick = () => Game.loadMission(level.id);
+                }
+                
+                container.appendChild(node);
+            });
+        }
+
+        // --- GAME ENGINE ---
+        const CELL_SIZE = 60;
+        
+        const Game = {
+            level: null,
+            robotState: { x: 0, y: 0 },
+            isPlaying: false,
+            
+            loadMission: (id) => {
+                Game.level = LEVELS.find(l => l.id === id);
+                State.currentMission = id;
+                UI.showScene('game');
+                document.getElementById('mission-title').innerText = Game.level.title;
+                
+                Game.initBoard();
+                Game.initPalette();
+                Game.clearWorkspace();
+                
+                UI.setInstruction(Game.level.msg);
+                AudioSys.play('start_mission');
+            },
+
+            initBoard: () => {
+                const layer = document.getElementById('grid-layer');
+                layer.innerHTML = '';
+                
+                const w = Game.level.grid.w * CELL_SIZE;
+                const h = Game.level.grid.h * CELL_SIZE;
+                layer.style.width = `${w}px`;
+                layer.style.height = `${h}px`;
+                
+                // Add Goal
+                const goal = document.createElement('div');
+                goal.className = 'entity goal';
+                goal.innerHTML = SVGS.goal;
+                goal.style.left = `${Game.level.goal.x * CELL_SIZE}px`;
+                goal.style.top = `${Game.level.goal.y * CELL_SIZE}px`;
+                layer.appendChild(goal);
+
+                // Add Obstacles
+                Game.level.obstacles.forEach(obs => {
+                    const ast = document.createElement('div');
+                    ast.className = 'entity asteroid';
+                    ast.innerHTML = SVGS.asteroid;
+                    ast.style.left = `${obs.x * CELL_SIZE}px`;
+                    ast.style.top = `${obs.y * CELL_SIZE}px`;
+                    layer.appendChild(ast);
+                });
+
+                // Add Robot
+                const robot = document.createElement('div');
+                robot.className = 'entity robot';
+                robot.id = 'game-robot';
+                robot.innerHTML = `<div class="robot-svg">${SVGS.robot}</div>`;
+                layer.appendChild(robot);
+                
+                Game.resetRobot();
+            },
+
+            resetRobot: () => {
+                document.getElementById('overlay-fail').style.display = 'none';
+                Game.robotState = { ...Game.level.start };
+                Game.updateRobotVisual(false);
+                
+                Game.isPlaying = false;
+                document.getElementById('btn-run').disabled = false;
+            },
+
+            updateRobotVisual: (animate = true) => {
+                const robot = document.getElementById('game-robot');
+                if(!robot) return;
+                
+                const svg = robot.querySelector('.robot-svg');
+                if (!animate) {
+                    robot.style.transition = 'none';
+                } else {
+                    robot.style.transition = 'left 0.4s ease-in-out, top 0.4s ease-in-out';
+                }
+                
+                robot.style.left = `${Game.robotState.x * CELL_SIZE}px`;
+                robot.style.top = `${Game.robotState.y * CELL_SIZE}px`;
+                
+                if(!animate) {
+                    // force reflow
+                    void robot.offsetWidth;
+                }
+            },
+
+            initPalette: () => {
+                const palette = document.getElementById('block-palette');
+                palette.innerHTML = '';
+                Game.level.availableBlocks.forEach(bType => {
+                    const def = BLOCKS_DEF[bType];
+                    const el = document.createElement('div');
+                    el.className = `code-block ${def.class}`;
+                    el.draggable = true;
+                    el.dataset.type = def.type;
+                    
+                    if (def.type === 'repeat') {
+                        el.innerHTML = `
+                            <div>
+                                <div class="repeat-header">
+                                    ${def.icon} REPEAT 
+                                    <select class="repeat-count">
+                                        <option value="2">2</option>
+                                        <option value="3">3</option>
+                                        <option value="4">4</option>
+                                    </select>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        el.innerHTML = `${def.icon} ${def.label}`;
+                    }
+                    
+                    el.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('source', 'palette');
+                        e.dataTransfer.setData('type', def.type);
+                        e.dataTransfer.effectAllowed = 'copy';
+                    });
+                    
+                    palette.appendChild(el);
+                });
+            },
+
+            clearWorkspace: () => {
+                const ws = document.getElementById('workspace');
+                Array.from(ws.children).forEach(c => {
+                    if (c.id !== 'ws-placeholder') c.remove();
+                });
+                Game.updatePlaceholder();
+                Game.resetRobot();
+            },
+
+            updatePlaceholder: () => {
+                const ws = document.getElementById('workspace');
+                const p = document.getElementById('ws-placeholder');
+                if (ws.children.length > 1) p.style.display = 'none';
+                else p.style.display = 'block';
+            },
+
+            createWorkspaceBlock: (type) => {
+                const def = BLOCKS_DEF[type];
+                const el = document.createElement('div');
+                el.className = `code-block ${def.class}`;
+                el.dataset.type = type;
+                
+                const delBtn = `<div class="delete-btn" onclick="this.parentElement.remove(); Game.updatePlaceholder();">X</div>`;
+                
+                if (type === 'repeat') {
+                    el.innerHTML = `
+                        ${delBtn}
+                        <div style="width:100%;">
+                            <div class="repeat-header">
+                                ${def.icon} REPEAT 
+                                <select class="repeat-count">
+                                    <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                                </select>
+                            </div>
+                            <div class="inner-dropzone"></div>
+                        </div>
+                    `;
+                    DragDrop.attachInnerDropzone(el.querySelector('.inner-dropzone'));
+                } else {
+                    el.innerHTML = `${def.icon} ${def.label} ${delBtn}`;
+                }
+                
+                return el;
+            },
+
+            runProgram: async () => {
+                if (Game.isPlaying) return;
+                
+                const ws = document.getElementById('workspace');
+                const sequence = Game.parseSequence(ws);
+                
+                if (sequence.length === 0) {
+                    UI.setInstruction("Put some blocks in the white box first!");
+                    return;
+                }
+
+                // Reset before run
+                document.getElementById('overlay-fail').style.display = 'none';
+                Game.robotState = { ...Game.level.start };
+                Game.updateRobotVisual(false);
+
+                // Lock UI
+                Game.isPlaying = true;
+                document.getElementById('btn-run').disabled = true;
+
+                await new Promise(r => setTimeout(r, 200));
+
+                let success = await Game.executeSequence(sequence);
+                
+                if (success) {
+                    Game.checkWinCondition();
+                }
+            },
+
+            parseSequence: (container) => {
+                let seq = [];
+                Array.from(container.children).forEach(child => {
+                    if (child.classList.contains('code-block')) {
+                        let type = child.dataset.type;
+                        if (type === 'repeat') {
+                            let count = parseInt(child.querySelector('.repeat-count').value);
+                            let inner = Game.parseSequence(child.querySelector('.inner-dropzone'));
+                            seq.push({ type: 'repeat', count: count, children: inner });
+                        } else {
+                            seq.push({ type: type });
+                        }
+                    }
+                });
+                return seq;
+            },
+
+            executeSequence: async (seq) => {
+                for (let cmd of seq) {
+                    if (!Game.isPlaying) return false;
+
+                    if (cmd.type === 'repeat') {
+                        for (let i = 0; i < cmd.count; i++) {
+                            let res = await Game.executeSequence(cmd.children);
+                            if (!res) return false;
+                        }
+                    } else {
+                        let res = await Game.executeCommand(cmd.type);
+                        if (!res) return false;
+                        await new Promise(r => setTimeout(r, 500)); 
+                    }
+                }
+                return true;
+            },
+
+            executeCommand: async (cmd) => {
+                let { x, y } = Game.robotState;
+                
+                if (cmd === 'move_right') x += 1;
+                else if (cmd === 'move_left') x -= 1;
+                else if (cmd === 'move_up') y -= 1;
+                else if (cmd === 'move_down') y += 1;
+
+                // Bounds
+                if (x < 0 || x >= Game.level.grid.w || y < 0 || y >= Game.level.grid.h) {
+                    Game.triggerFail("Oops! The robot fell off the map.");
+                    return false;
+                }
+                
+                // Obstacles
+                const hitAsteroid = Game.level.obstacles.find(o => o.x === x && o.y === y);
+                if (hitAsteroid) {
+                    Game.triggerFail("Crash! The robot hit an asteroid.");
+                    return false;
+                }
+
+                // Move
+                Game.robotState = { x, y };
+                Game.updateRobotVisual(true);
+                AudioSys.play('move');
+                
+                return true;
+            },
+
+            triggerFail: (msg) => {
+                Game.isPlaying = false;
+                AudioSys.play('crash');
+                const r = document.getElementById('game-robot');
+                r.style.animation = 'shake 0.5s';
+                setTimeout(() => r.style.animation = '', 500);
+                
+                document.getElementById('fail-msg').innerText = msg;
+                document.getElementById('overlay-fail').style.display = 'flex';
+                UI.setInstruction("Oh no! Let's try fixing the blocks.");
+            },
+
+            checkWinCondition: () => {
+                const { x, y } = Game.robotState;
+                const { goal } = Game.level;
+                
+                if (x === goal.x && y === goal.y) {
+                    
+                    Game.isPlaying = false;
+                    AudioSys.play('success');
+                    Confetti.fire();
+                    
+                    UI.addXP(100);
+                    let badge = BADGES[Game.level.id];
+                    
+                    document.getElementById('popup-stars').innerText = "3";
+                    
+                    const badgeContainer = document.getElementById('popup-badge-container');
+                    if (badge && !State.badges.includes(badge.id)) {
+                        State.badges.push(badge.id);
+                        document.getElementById('popup-badge-name').innerText = badge.name;
+                        badgeContainer.style.display = 'block';
+                        UI.showToast(`Badge Unlocked: ${badge.name}`);
+                    } else {
+                        badgeContainer.style.display = 'none';
+                    }
+
+                    document.getElementById('overlay-complete').style.display = 'flex';
+                    
+                    if (State.unlocked === Game.level.id && Game.level.id < 8) {
+                        State.unlocked++;
+                    }
+                    saveState();
+                    UI.setInstruction("Mission accomplished! Fantastic coding!");
+                    
+                } else {
+                    Game.triggerFail("The robot stopped, but didn't reach the flag!");
+                }
+            },
+
+            nextMission: () => {
+                document.getElementById('overlay-complete').style.display = 'none';
+                if (Game.level.id === 8) {
+                    UI.showScene('cert');
+                } else {
+                    UI.showScene('map');
+                }
+            }
+        };
+
+        // --- DRAG AND DROP SYSTEM ---
+        const DragDrop = {
+            init: () => {
+                const ws = document.getElementById('workspace');
+                
+                ws.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if(e.target === ws || e.target.classList.contains('code-block')) {
+                        ws.classList.add('drag-over');
+                    }
+                });
+                
+                ws.addEventListener('dragleave', (e) => {
+                    ws.classList.remove('drag-over');
+                });
+                
+                ws.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    ws.classList.remove('drag-over');
+                    const source = e.dataTransfer.getData('source');
+                    const type = e.dataTransfer.getData('type');
+                    
+                    if (e.target.closest('.inner-dropzone')) return;
+
+                    if (source === 'palette' && type) {
+                        const newBlock = Game.createWorkspaceBlock(type);
+                        ws.appendChild(newBlock);
+                        Game.updatePlaceholder();
+                        AudioSys.play('snap');
+                    }
+                });
+            },
+            
+            attachInnerDropzone: (zone) => {
+                zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.add('drag-over');
+                });
+                
+                zone.addEventListener('dragleave', (e) => {
+                    e.stopPropagation();
+                    zone.classList.remove('drag-over');
+                });
+                
+                zone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    zone.classList.remove('drag-over');
+                    
+                    const source = e.dataTransfer.getData('source');
+                    const type = e.dataTransfer.getData('type');
+                    
+                    if (type === 'repeat') {
+                        UI.setInstruction("You can't put a REPEAT inside another REPEAT!");
+                        return;
+                    }
+
+                    if (source === 'palette' && type) {
+                        const newBlock = Game.createWorkspaceBlock(type);
+                        zone.appendChild(newBlock);
+                        AudioSys.play('snap');
+                    }
+                });
+            }
+        };
+
+        // --- CONFETTI SYSTEM ---
+        const Confetti = {
+            particles: [],
+            ctx: null,
+            w: 0, h: 0,
+            active: false,
+            
+            init: () => {
+                const canvas = document.getElementById('confetti-canvas');
+                Confetti.ctx = canvas.getContext('2d');
+                Confetti.resize();
+                window.addEventListener('resize', Confetti.resize);
+            },
+            
+            resize: () => {
+                const canvas = document.getElementById('confetti-canvas');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                Confetti.w = canvas.width;
+                Confetti.h = canvas.height;
+            },
+            
+            fire: () => {
+                for (let i = 0; i < 150; i++) {
+                    Confetti.particles.push({
+                        x: Confetti.w / 2,
+                        y: Confetti.h / 2,
+                        r: Math.random() * 6 + 4,
+                        dx: Math.random() * 20 - 10,
+                        dy: Math.random() * -20 - 5,
+                        color: ['#4cc9f0', '#f72585', '#06d6a0', '#ffd166'][Math.floor(Math.random() * 4)],
+                        tilt: Math.random() * 10 - 10,
+                        tiltAngleInc: (Math.random() * 0.07) + 0.05,
+                        tiltAngle: 0
+                    });
+                }
+                if (!Confetti.active) {
+                    Confetti.active = true;
+                    Confetti.draw();
+                }
+            },
+            
+            draw: () => {
+                Confetti.ctx.clearRect(0, 0, Confetti.w, Confetti.h);
+                let remaining = [];
+                
+                Confetti.particles.forEach(p => {
+                    p.tiltAngle += p.tiltAngleInc;
+                    p.y += (Math.cos(p.tiltAngle) + 1 + p.r / 2) / 2;
+                    p.x += Math.sin(p.tiltAngle) * 2 + p.dx;
+                    p.dy += 0.5;
+                    p.y += p.dy;
+                    
+                    Confetti.ctx.beginPath();
+                    Confetti.ctx.lineWidth = p.r;
+                    Confetti.ctx.strokeStyle = p.color;
+                    Confetti.ctx.moveTo(p.x + p.tilt + p.r, p.y);
+                    Confetti.ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r);
+                    Confetti.ctx.stroke();
+                    
+                    if (p.y <= Confetti.h) remaining.push(p);
+                });
+                
+                Confetti.particles = remaining;
+                if (Confetti.particles.length > 0) {
+                    requestAnimationFrame(Confetti.draw);
+                } else {
+                    Confetti.active = false;
+                }
+            }
+        };
+
+        // --- CERTIFICATE BUILDER ---
+        function buildCert() {
+            document.getElementById('cert-display-name').innerText = State.name;
+            document.getElementById('cert-xp').innerText = State.xp;
+            
+            const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('cert-date').innerText = date;
+            
+            const badgeList = document.getElementById('cert-badges-list');
+            badgeList.innerHTML = '';
+            
+            State.badges.forEach(bid => {
+                let bName = "";
+                for(let k in BADGES) { if(BADGES[k].id === bid) bName = BADGES[k].name; }
+                
+                const bDiv = document.createElement('div');
+                bDiv.style.textAlign = 'center';
+                bDiv.innerHTML = `
+                    <div style="background:var(--warning); width:60px; height:60px; border-radius:50%; display:flex; justify-content:center; align-items:center; margin:0 auto 10px;">
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="white"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
+                    </div>
+                    <div style="font-size:0.9rem; font-weight:bold;">${bName}</div>
+                `;
+                badgeList.appendChild(bDiv);
+            });
+            
+            Confetti.fire();
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            loadState();
+            DragDrop.init();
+            Confetti.init();
+            
+            if (State.name) {
+                document.getElementById('player-name').value = State.name;
+                selectAvatar(State.avatar);
+            }
+        };
+
+    </script>
+</body>
+</html>
